@@ -13,6 +13,14 @@ def contents(items: LinkedList) -> list:
     return forward
 
 
+def find(pairs: list, key: str) -> int | None:
+    """비교 기준 list에서 key가 있는 번호를 찾습니다. 없으면 None입니다."""
+    for i in range(len(pairs)):
+        if pairs[i][0] == key:
+            return i
+    return None
+
+
 class LinkedListTest(unittest.TestCase):
     def test_insert_delete_move(self) -> None:
         items = LinkedList()
@@ -82,21 +90,30 @@ class HashMapTest(unittest.TestCase):
 
     def test_random(self) -> None:
         rng = random.Random(2)
-        store, expected = HashMap(), {}
+        store = HashMap()
+        expected: list = []  # 비교 기준: [키, 값] 쌍의 list
         alphabet = ["", "a", "b", "키", " ", '"', "😀", "\udcff"]
         for step in range(8000):
             key = "".join(rng.choices(alphabet, k=rng.randrange(5)))
             action = rng.randrange(4)
+            position = find(expected, key)
             if action <= 1:
                 store.put(key, str(step))
-                expected[key] = str(step)
+                if position is None:
+                    expected.append([key, str(step)])
+                else:
+                    expected[position][1] = str(step)
             elif action == 2:
-                self.assertEqual(store.delete(key), expected.pop(key, None) is not None)
+                self.assertEqual(store.delete(key), position is not None)
+                if position is not None:  # 맨 뒤 쌍을 옮겨 채우고 뒤를 버립니다.
+                    expected[position] = expected[-1]
+                    expected.pop()
             else:
-                self.assertEqual(store.get(key), expected.get(key))
-                self.assertEqual(store.contains(key), key in expected)
+                value = None if position is None else expected[position][1]
+                self.assertEqual(store.get(key), value)
+                self.assertEqual(store.contains(key), position is not None)
             self.assertEqual(len(store), len(expected))
-        self.assertEqual(sorted(store.keys()), sorted(expected))
+        self.assertEqual(sorted(store.keys()), sorted(pair[0] for pair in expected))
 
 
 class MinHeapTest(unittest.TestCase):

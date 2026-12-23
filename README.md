@@ -116,6 +116,39 @@ mini-redis> exit
 | `tests/` | unittest |
 | `docs/` | [실행 기록](docs/run.md), [확인 기록](docs/verification.md), [보너스](docs/bonus.md) |
 
+### 파일을 나눈 이유와 한 파일로 합쳤을 때의 문제
+
+`main.py`를 실행하면 `hash_map.py`를 부르고, `hash_map.py`는 `linked_list.py`를 부릅니다. 부르는 방향이 한쪽이라 아래쪽 파일은 위쪽 파일을 전혀 모릅니다. `min_heap.py`는 아무것도 부르지 않는 독립된 파일입니다.
+
+```text
+$ grep -nE '^(from|import) ' linked_list.py hash_map.py min_heap.py main.py
+linked_list.py:3:from typing import Any, Iterator
+hash_map.py:3:from linked_list import LinkedList, Node
+min_heap.py:3:from typing import Any
+main.py:3:import io
+main.py:4:import sys
+main.py:6:from hash_map import HashMap
+```
+
+나눈 기준은 "바뀌는 이유가 다르면 파일도 다르게"입니다. 해시 함수를 바꾸는 일과 오류 문구를 바꾸는 일은 서로 상관이 없습니다.
+
+| 비교 | 지금처럼 네 파일로 나누면 | 한 파일로 합치면 |
+| --- | --- | --- |
+| 고칠 곳 찾기 | 충돌 처리는 `hash_map.py` 116줄, 명령 처리는 `main.py` 113줄만 봅니다. | 400줄 안에서 자료구조와 화면 출력 코드를 구별해 가며 찾아야 합니다. |
+| 다시 쓰기 | [Mission 5-2](https://github.com/Pikachu141695/Mission5-2)가 자료구조 파일 3개를 한 글자도 고치지 않고 가져다 씁니다. | 자료구조만 필요해도 명령 해석과 입력 반복까지 따라옵니다. 필요한 부분을 복사하면 같은 코드가 두 벌이 되고, 오류를 고칠 때 한쪽을 빠뜨리기 쉽습니다. |
+| 따로 확인하기 | `check_structure.py`는 `LinkedList`와 `MinHeap`만 불러 저장소를 켜지 않고 확인합니다. | 리스트 하나를 확인하려 해도 저장소 프로그램 전체를 불러와야 합니다. |
+| 고친 영향의 범위 | `main.py`는 `put`, `get` 같은 메서드만 씁니다. 버킷 구조를 바꿔도 `main.py`는 그대로입니다. | 명령 코드가 버킷 배열을 바로 만지기 쉬워져, 구조를 바꾸면 명령 코드까지 함께 깨질 수 있습니다. |
+| 나누는 비용 | 파일을 오가며 읽어야 하고 `import` 줄이 필요합니다. | 짧은 코드라면 한눈에 읽혀 더 편합니다. |
+
+코드가 수십 줄뿐이고 다시 쓸 일이 없으면 한 파일이 낫습니다. 이 저장소는 자료구조를 다음 미션에서 다시 쓰고 하나씩 따로 확인해야 하므로 나누는 쪽을 골랐습니다. 다시 쓴 파일이 정말 같은지는 두 저장소를 나란히 내려받아 비교했습니다.
+
+```text
+$ for f in linked_list.py hash_map.py min_heap.py; do cmp Mission5-1/$f Mission5-2/$f && echo "$f 같음"; done
+linked_list.py 같음
+hash_map.py 같음
+min_heap.py 같음
+```
+
 ## 목표 1. 해시 함수가 인덱스를 만드는 과정
 
 **뜻.** 해시 함수(hash function)는 키를 받아 정해진 계산으로 정수 하나를 만드는 함수입니다. 같은 키는 언제나 같은 정수가 됩니다. 그 정수를 버킷(키를 담는 배열의 칸) 수로 나눈 나머지가 인덱스, 즉 칸 번호입니다. 이름을 보고 사물함 번호를 정하는 규칙과 비슷합니다.
